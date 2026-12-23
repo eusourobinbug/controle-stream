@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ícone do Robin Bug (igual ao BugOS): fundo escuro com contorno vermelho e o rosto de LED
+     (olhos azuis, sorriso vermelho). "monochrome" = ícone temático do Android 13+. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_bg" />
+    <foreground android:drawable="@drawable/ic_face" />
+    <monochrome android:drawable="@drawable/ic_face" />
+</adaptive-icon>

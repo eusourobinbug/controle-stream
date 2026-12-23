@@ -1,0 +1,34 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace = 'br.controle.stream'
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = 'br.controle.stream'
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 4
+        versionName = '3.1'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled = false
+            // Sem assinatura de release no repositório: use sua própria chave,
+            // guardada fora do código (nunca publique keystore/senha).
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    // Leitor de QR code do Google Play Services (nÃƒÂ£o precisa pedir permissÃƒÂ£o de cÃƒÂ¢mera)
+    implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
+}

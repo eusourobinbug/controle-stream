@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle Stream — Servidor</title>
+<link rel="icon" href="/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+  :root {
+    --bg: #07090f; --surface: #0e131e; --surface2: #151b29; --line: #222b3e;
+    --fg: #eaf0fa; --muted: #8d97ad;
+    --red: #ff2e45; --red-soft: rgba(255,46,69,.14);
+    --blue: #3aa8ff; --blue-soft: rgba(58,168,255,.14);
+    --ok: #2fd27a; --warn: #ffb020; --bad: #ff5a6a; --on-accent: #05070c;
+    --display: "Chakra Petch", "Bahnschrift", "Segoe UI", system-ui, sans-serif;
+    --body: "Inter", "Segoe UI", system-ui, sans-serif;
+    --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    /* nomes antigos usados no script */
+    --texto: var(--fg); --apagado: var(--muted); --acento: var(--blue); --verde: var(--ok);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: radial-gradient(1000px 500px at 50% 120%, rgba(255,46,69,.08), transparent 70%), var(--bg);
+    color: var(--fg); font: 15px/1.45 var(--body);
+  }
+  .pagina { max-width: 1240px; margin: 0 auto; padding: 18px 22px 30px; }
+  h1, h2, .titulo { font-family: var(--display); margin: 0; }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+
+  /* Topo */
+  header { position: sticky; top: 0; z-index: 4; display: flex; align-items: center; gap: 12px; padding: 12px 22px;
+           background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  .logo svg { display: block; }
+  header h1 { font-size: 24px; font-weight: 700; letter-spacing: .02em; line-height: 1; }
+  header h1 span { color: var(--red); }
+  header .sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .pilula { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px;
+            font: 600 12px var(--display); letter-spacing: .09em; border: 1px solid rgba(47,210,122,.4); color: var(--ok); background: rgba(47,210,122,.12); }
+  .pilula i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); animation: pulso 1.6s infinite; }
+  .pilula.off { color: var(--bad); border-color: rgba(255,90,106,.45); background: rgba(255,90,106,.12); }
+  .pilula.off i { background: var(--bad); box-shadow: 0 0 10px var(--bad); }
+  @keyframes pulso { 50% { opacity: .35; } }
+  .espaco { flex: 1; }
+
+  button {
+    font: 600 14px var(--display); letter-spacing: .04em; cursor: pointer; min-height: 42px;
+    color: var(--fg); background: var(--surface2); border: 1px solid var(--line); border-radius: 12px; padding: 8px 16px;
+    transition: background .15s, border-color .15s, transform .05s;
+  }
+  button:hover { border-color: var(--blue); background: var(--blue-soft); }
+  button:active { transform: scale(.97); }
+  button.perigo { color: var(--bad); border-color: var(--bad); background: transparent; }
+  button.perigo:hover { background: var(--bad); color: var(--on-accent); }
+  button.mini { min-height: 32px; padding: 4px 12px; font-size: 12px; border-radius: 10px; }
+
+  /* Grade */
+  .grade { display: grid; grid-template-columns: 1.35fr 1fr; gap: 14px; margin-top: 16px; }
+  .coluna { display: grid; gap: 14px; align-content: start; }
+  .cartao { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; position: relative; overflow: hidden; }
+  .cartao.destaque { border-color: rgba(58,168,255,.45); box-shadow: 0 0 0 1px rgba(58,168,255,.12), 0 10px 40px rgba(58,168,255,.08); }
+  .cartao.tela2 { border-color: rgba(255,46,69,.4); }
+  .secao { display: flex; align-items: center; gap: 8px; font: 600 11px var(--body); letter-spacing: .09em; color: var(--muted);
+           text-transform: uppercase; margin-bottom: 12px; }
+  .secao::before { content: ""; width: 3px; height: 13px; border-radius: 2px; background: var(--red); }
+  .destaque .secao::before { background: var(--blue); }
+  .rotulo { font: 600 11px var(--body); letter-spacing: .09em; color: var(--muted); text-transform: uppercase; }
+  .valor { font: 700 36px var(--mono); font-variant-numeric: tabular-nums; color: var(--fg); }
+  .valor.codigo { color: var(--blue); letter-spacing: .12em; }
+  .par { display: flex; align-items: center; gap: 12px; margin: 4px 0 14px; flex-wrap: wrap; }
+  .dica { color: var(--muted); font-size: 13px; }
+  .dica b { color: var(--fg); }
+
+  /* QR */
+  .nav { display: flex; gap: 18px; align-items: center; }
+  .qr { width: 150px; height: 150px; background: #fff; border-radius: 12px; padding: 8px; flex: none; }
+  .qr svg { width: 100%; height: 100%; display: block; }
+  .qr.app { width: 170px; height: 170px; box-shadow: 0 0 0 3px var(--blue), 0 0 28px rgba(58,168,255,.4); }
+  .url { font: 13px var(--mono); color: var(--blue); word-break: break-all; margin: 6px 0 10px; }
+
+  /* Jogadores */
+  .jogadores { display: grid; gap: 8px; }
+  .jog { display: grid; grid-template-columns: 52px 1fr auto; gap: 14px; align-items: center;
+         padding: 12px 14px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--line); }
+  .jog .ic { width: 15px; height: 15px; vertical-align: -2px; margin-right: 6px; stroke: var(--blue); fill: none; stroke-width: 2; }
+  .slot { width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center;
+          font: 700 18px var(--display); color: var(--on-accent); }
+  .p1 { background: var(--ok); }
+  .p2 { background: var(--blue); }
+  .p3 { background: var(--warn); }
+  .p4 { background: var(--red); }
+  .p0 { background: var(--line); color: var(--muted); }
+  .jog .nome { font: 600 15px var(--display); }
+  .jog .meta { color: var(--muted); font-size: 12px; }
+  .selos { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .selo { font: 600 11px var(--body); padding: 3px 9px; border-radius: 999px; background: var(--blue-soft); color: var(--blue); }
+  .selo.v { background: var(--red-soft); color: #ff6b7c; }
+  .medidor { text-align: right; min-width: 120px; }
+  .medidor .num { font: 700 22px var(--mono); font-variant-numeric: tabular-nums; }
+  .medidor .num small { font-size: 12px; color: var(--muted); }
+  .barra { height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 6px; }
+  .barra i { display: block; height: 100%; background: var(--blue); transition: width .4s; }
+  .vazio { text-align: center; padding: 26px 10px; color: var(--muted); border: 1px dashed var(--line); border-radius: 12px; }
+  .pontinhos::after { content: ""; animation: pts 1.4s steps(4) infinite; }
+  @keyframes pts { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+
+  /* Sistema */
+  .sist { display: grid; gap: 10px; }
+  .item { display: grid; grid-template-columns: 12px 1fr; gap: 12px; align-items: start; }
+  .item .ponto { width: 10px; height: 10px; border-radius: 50%; margin-top: 5px; }
+  .ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .alerta { background: var(--warn); box-shadow: 0 0 8px var(--warn); }
+  .erro { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+  .item .t { font: 600 14px var(--display); }
+  .item .d { color: var(--muted); font-size: 12px; }
+
+  .chave { display: grid; grid-template-columns: 52px 1fr; gap: 14px; align-items: start; cursor: pointer; }
+  .chave input { display: none; }
+  .chave .t { font: 600 15px var(--display); }
+  .trilho { width: 52px; height: 28px; border-radius: 999px; background: var(--surface2); border: 1px solid var(--line); position: relative; transition: .2s; margin-top: 2px; }
+  .trilho i { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--muted); transition: .2s; }
+  .chave input:checked + .trilho { background: var(--blue); border-color: var(--blue); }
+  .chave input:checked + .trilho i { left: 27px; background: var(--on-accent); }
+
+  /* Driver do controle */
+  .drivers { display: grid; gap: 8px; }
+  .drv { display: grid; grid-template-columns: 20px 1fr auto; gap: 12px; align-items: center; cursor: pointer;
+         padding: 10px 12px; border-radius: 12px; background: var(--surface2); border: 1px solid var(--line); transition: .15s; }
+  .drv:hover { border-color: rgba(58,168,255,.5); }
+  .drv input { display: none; }
+  .drv .radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted); display: grid; place-items: center; }
+  .drv.sel { border-color: var(--blue); background: var(--blue-soft); }
+  .drv.sel .radio { border-color: var(--blue); }
+  .drv.sel .radio::after { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--blue); }
+  .drv .t { font: 600 14px var(--display); }
+  .drv .d { color: var(--muted); font-size: 12px; }
+  .drv.off { opacity: .45; cursor: not-allowed; }
+  .drv .tag { font: 600 10px var(--body); letter-spacing: .06em; padding: 3px 8px; border-radius: 999px; background: rgba(47,210,122,.14); color: var(--ok); }
+  .drv .tag.velho { background: var(--line); color: var(--muted); }
+
+  /* Segunda tela */
+  .tela2-topo { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+  .tela2-ic { width: 54px; height: 54px; border-radius: 12px; border: 1.5px solid var(--red); display: grid; place-items: center; flex: none; color: var(--red); }
+  .tela2-ic.on { box-shadow: 0 0 18px rgba(255,46,69,.4); background: var(--red-soft); }
+  .tela2-ic svg { width: 28px; height: 28px; }
+  .tela2-estado { font: 700 18px var(--display); }
+
+  .aviso-rodape { margin-top: 18px; color: var(--muted); font-size: 12px; text-align: center; }
+  .copiado { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px); opacity: 0;
+             background: var(--blue); color: var(--on-accent); font: 700 12px var(--display); letter-spacing: .09em; padding: 8px 16px;
+             border-radius: 10px; transition: .2s; pointer-events: none; }
+  .copiado.ver { opacity: 1; transform: translateX(-50%); }
+  #encerrado { position: fixed; inset: 0; background: rgba(7,9,15,.96); display: none; place-items: center; text-align: center; z-index: 5; }
+  #encerrado.ver { display: grid; }
+
+  /* Robin Bug — Canais */
+  .brand { margin-top: 22px; border-top: 1px solid var(--line); padding-block: 20px 8px; display: grid; grid-template-columns: minmax(0, 520px) 1fr; gap: 10px 22px; align-items: start; }
+  .brand .lado { min-width: 0; }
+  .brand-banner { position: relative; border-radius: 16px; overflow: hidden; aspect-ratio: 16/9; max-width: 100%; background: #05070c; border: 1px solid var(--line); }
+  .brand-banner img { width: 100%; height: 100%; object-fit: cover; object-position: 72% 50%; display: block; }
+  .brand-banner .cap { position: absolute; inset: auto 0 0 0; padding: 40px 14px 12px; background: linear-gradient(transparent, rgba(3,5,10,.92)); color: #f2f5fb; }
+  .brand-banner .cap b { font-family: var(--display); font-size: 20px; display: block; line-height: 1.15; }
+  .brand-banner .cap b em { font-style: normal; color: #ff4558; }
+  .brand-banner .cap span { font-size: 13px; color: #9fb6d6; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--muted); font-weight: 600; }
+  .socials { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
+  .soc { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); text-decoration: none; color: var(--fg); font-size: 12px; font-weight: 600; min-width: 0; }
+  .soc:hover { border-color: var(--blue); }
+  .soc i { font-style: normal; font-family: var(--mono); font-size: 9px; font-weight: 700; width: 20px; height: 20px; border-radius: 7px; display: grid; place-items: center; flex: none; color: #fff; }
+  .soc span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .soc-group { margin-top: 12px; }
+  .brand .sig { grid-column: 1 / -1; margin-top: 8px; text-align: center; font-size: 12px; color: var(--muted); }
+  @media (max-width: 900px) { .grade, .brand { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">
+    <svg width="40" height="40" viewBox="0 0 34 34"><rect x="1" y="1" width="32" height="32" rx="9" fill="none" stroke="var(--red)" stroke-width="2"/><path d="M10 14h3M21 14h3" stroke="var(--blue)" stroke-width="2.6" stroke-linecap="round"/><path d="M10 20c3 4 11 4 14 0" fill="none" stroke="var(--red)" stroke-width="2.6" stroke-linecap="round"/></svg>
+  </div>
+  <div>
+    <h1>Controle<span>Stream</span></h1>
+    <div class="sub">Servidor do PC · <span id="nomePc">—</span></div>
+  </div>
+  <div class="espaco"></div>
+  <span class="pilula" id="status"><i></i><span id="statusTxt">ONLINE</span></span>
+  <button class="perigo" id="btnSair">⏻ Encerrar</button>
+</header>
+<div class="pagina">
+
+<div class="grade">
+  <div class="coluna">
+    <section class="cartao destaque">
+      <div class="secao">Conectar o app do celular</div>
+      <div class="nav" style="align-items:flex-start">
+        <div style="flex:1; min-width:0">
+          <div class="rotulo">IP do PC</div>
+          <div class="par"><span class="valor" id="ip">—</span><button class="mini" data-copiar="ip">Copiar</button></div>
+          <div class="rotulo">Código de acesso</div>
+          <div class="par"><span class="valor codigo" id="codigo">—</span><button class="mini" data-copiar="codigo">Copiar</button></div>
+        </div>
+        <div style="text-align:center">
+          <div class="qr app" id="qrApp"></div>
+          <div class="rotulo" style="margin-top:8px; color:var(--acento)">QR do app</div>
+        </div>
+      </div>
+      <div class="dica"><b>Ainda não tem o app?</b> Aponte a câmera do celular para o QR ao lado: abre uma página que baixa e instala o <b>Controle Stream</b>. <b>Já tem?</b> No app, toque em <b>Ler QR code do PC</b> e aponte para o mesmo QR. Depois é só tocar em <b>JOGAR</b>.</div>
+    </section>
+
+    <section class="cartao">
+      <div class="secao">Jogadores <span id="qtd" style="color:var(--apagado)"></span></div>
+      <div class="jogadores" id="jogadores"></div>
+    </section>
+  </div>
+
+  <div class="coluna">
+    <section class="cartao">
+      <div class="secao">Pelo navegador (só controle)</div>
+      <div class="nav">
+        <div class="qr" id="qr"></div>
+        <div>
+          <div class="dica">Sem instalar nada: leia o QR com a câmera do celular (mesmo Wi-Fi).</div>
+          <div class="url" id="url">—</div>
+          <div class="dica" id="dicaHttps"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="cartao tela2">
+      <div class="secao">Segunda tela</div>
+      <div class="tela2-topo">
+        <div class="tela2-ic" id="tela2Ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="13" height="10" rx="2"/><path d="M6 18h5M8.5 14v4"/><rect x="17" y="7" width="5" height="11" rx="1.5"/></svg></div>
+        <div><div class="tela2-estado" id="tela2Estado">—</div><div class="dica" id="tela2Det"></div></div>
+      </div>
+      <div class="dica">No app do celular, toque em <b>📱 Tela 2</b>: o Windows passa a ver o celular como um <b>monitor extra</b>. Arraste janelas para ele e use o dedo como toque de verdade. Some sozinho quando o celular desconecta.</div>
+    </section>
+
+    <section class="cartao">
+      <div class="secao">Desempenho</div>
+      <label class="chave">
+        <input type="checkbox" id="modoDesempenho">
+        <span class="trilho"><i></i></span>
+        <span><span class="t">Modo desempenho</span><br>
+          <span class="dica">Enquanto transmite: plano de energia no máximo e prioridade alta (CPU e GPU) para a captura. Tudo volta ao normal quando para.</span></span>
+      </label>
+      <div class="sist" id="otimizacoes" style="margin-top:14px"></div>
+    </section>
+
+    <section class="cartao">
+      <div class="secao">Driver do controle</div>
+      <div class="dica" style="margin:-4px 0 12px">Como o Windows e os jogos enxergam o controle do celular. Vale para as próximas conexões (reconecte o celular para trocar).</div>
+      <div class="drivers" id="drivers"></div>
+      <div class="sist" id="driverStatus" style="margin-top:12px"></div>
+    </section>
+
+    <section class="cartao">
+      <div class="secao">Sistema</div>
+      <div class="sist" id="sistema"></div>
+    </section>
+  </div>
+</div>
+
+<p class="aviso-rodape">Deixe este programa aberto enquanto joga · fechar esta janela não desliga o servidor (use Encerrar)</p>
+
+<footer class="brand">
+  <div class="brand-banner">
+    <img src="/robin-bug.webp" alt="Robin Bug, personagem de capuz com rosto de LED sorrindo, segurando uma lupa diante do computador">
+    <div class="cap"><b>Robin <em>Bug</em> — @eusourobinbug! 🎭🏹</b><span>Criado por Robin Bug</span></div>
+  </div>
+  <div class="lado">
+    <div class="label soc-group" style="margin-top:0">Redes</div>
+    <div class="socials" id="socMain"></div>
+    <div class="label soc-group">Fóruns e comunidades</div>
+    <div class="socials" id="socForum"></div>
+  </div>
+  <p class="sig">Controle Stream · por Robin Bug — @eusourobinbug</p>
+</footer>
+</div>
+<div class="copiado" id="copiado">COPIADO</div>
+<div id="encerrado"><div><h1 style="font-size:28px">SERVIDOR ENCERRADO</h1><p class="dica">Pode fechar esta janela. Para jogar de novo, abra o <b>Controle Stream</b> (atalho na área de trabalho ou menu Iniciar).</p></div></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let falhas = 0, qrAtual = "";
+
+function tempo(seg) {
+  seg = Math.max(0, Math.floor(seg));
+  const m = Math.floor(seg / 60), s = seg % 60, h = Math.floor(m / 60);
+  return h ? `${h}h${String(m % 60).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+}
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function jogadorHtml(j, agora) {
+  const slot = j.jogador ? `<div class="slot p${Math.min(j.jogador, 4)}">P${j.jogador}</div>` : `<div class="slot p0">—</div>`;
+  const app = j.tipo === "app";
+  const icone = app
+    ? `<svg class="ic" viewBox="0 0 24 24"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M11 18h2"/></svg>`
+    : `<svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg>`;
+  const nome = icone + (app ? "App Android" : "Navegador");
+  let selos = "", medidor = "";
+  if (app && j.cfg && j.cfg.video) {
+    const v = j.ao_vivo || {};
+    const res = v.w ? `${v.w}×${v.h}` : (j.cfg.altura ? j.cfg.altura + "p" : "Nativa");
+    selos = `<span class="selo">${esc(res)}</span><span class="selo">${esc(j.cfg.fps)} FPS</span>
+             <span class="selo">${j.cfg.codec === "hevc" ? "HEVC" : "H.264"}</span><span class="selo">${Math.round((j.cfg.kbps || 0) / 1000)} Mbps</span>
+             ${j.cfg.fec ? `<span class="selo v">FEC ${esc(j.cfg.fec)}%</span>` : ""}${j.cfg.audio ? `<span class="selo v">SOM: ${j.cfg.som === "celular" ? "SÓ CELULAR" : "CELULAR + PC"}</span>` : `<span class="selo v">SOM: SÓ PC</span>`}`;
+    const fps = v.fps ?? 0, alvo = j.cfg.fps || 60;
+    medidor = `<div class="medidor"><div class="num">${fps}<small> / ${alvo} fps</small></div>
+               <div class="num" style="font-size:14px;color:var(--apagado)">${((v.kbps || 0) / 1000).toFixed(1)} Mbps</div>
+               <div class="barra"><i style="width:${Math.min(100, fps / alvo * 100)}%"></i></div></div>`;
+  } else if (app) {
+    selos = `<span class="selo v">SÓ CONTROLE</span>`;
+  } else {
+    selos = `<span class="selo v">BOTÕES NA TELA / USB</span>`;
+  }
+  if (j.controle) selos += `<span class="selo">🎮 ${esc(j.controle.replace(/ Controller.*$/, "").toUpperCase())}</span>`;
+  return `<div class="jog">${slot}<div><div class="nome">${nome}</div>
+          <div class="meta">${esc(j.ip)} · conectado há ${tempo(agora - j.desde)}</div><div class="selos">${selos}</div></div>${medidor}</div>`;
+}
+
+function itemHtml(cls, t, d) {
+  return `<div class="item"><span class="ponto ${cls}"></span><div><div class="t">${t}</div><div class="d">${d}</div></div></div>`;
+}
+
+async function atualizar() {
+  let e;
+  try {
+    e = await (await fetch("/api/estado", { cache: "no-store" })).json();
+    falhas = 0;
+  } catch {
+    if (++falhas >= 3) { $("status").classList.add("off"); $("statusTxt").textContent = "OFFLINE"; }
+    return;
+  }
+  $("status").classList.remove("off");
+  $("statusTxt").textContent = "ONLINE";
+  $("nomePc").textContent = e.nome_pc || "";
+  $("ip").textContent = e.ip || "—";
+  $("codigo").textContent = e.codigo || "—";
+  $("url").textContent = e.url_navegador || "";
+  $("dicaHttps").innerHTML = e.https
+    ? "Na 1ª vez o navegador avisa que a conexão não é particular: toque em <b>Avançado → Continuar</b>."
+    : "";
+  if (e.qr && e.qr !== qrAtual) { $("qr").innerHTML = e.qr; $("qrApp").innerHTML = e.qr_app || ""; qrAtual = e.qr; }
+
+  const js = e.jogadores || [];
+  $("qtd").textContent = js.length ? `· ${js.length}` : "";
+  $("jogadores").innerHTML = js.length
+    ? js.map((j) => jogadorHtml(j, e.agora)).join("")
+    : `<div class="vazio"><svg viewBox="0 0 64 64" width="44" height="44" fill="none" stroke="#7d8696" stroke-width="3" stroke-linejoin="round">
+         <path d="M14 24c2-4 6-5 10-5h16c4 0 8 1 10 5l5 16c1 5-2 9-6 9-3 0-5-2-7-5l-2-3H24l-2 3c-2 3-4 5-7 5-4 0-7-4-6-9z"/></svg>
+         <div>Nenhum jogador conectado</div><span class="pontinhos">Esperando o celular</span></div>`;
+
+  const d = e.desempenho || {};
+  if (document.activeElement !== $("modoDesempenho")) $("modoDesempenho").checked = !!d.modo_desempenho;
+  const liga = d.modo_desempenho;
+  $("otimizacoes").innerHTML = [
+    itemHtml(liga ? (d.plano ? "ok" : "alerta") : "alerta", "Plano de energia",
+      !liga ? "Desligado (o Windows decide)." : d.plano ? `${esc(d.plano)} enquanto transmite.` : "Vai para o máximo quando um celular começar a transmitir."),
+    itemHtml(liga ? "ok" : "alerta", "Prioridade da captura",
+      liga ? "Alta na CPU e na GPU: o jogo pesado não engasga a transmissão." : "Normal."),
+    itemHtml("ok", "Agendamento multimídia (MMCSS) e timer de 1 ms", "Vídeo, som e controle sem atrasos do Windows."),
+    itemHtml("ok", "Codificador sem espera", "NVENC em latência ultrabaixa, sem quadros extras em troca de cena."),
+    itemHtml("ok", "Dica", "Resolução <b>Nativa</b> é a mais leve para o PC: a imagem vai direto da GPU para o codificador."),
+  ].join("");
+
+  desenharDrivers(e.controle);
+  desenharTela2(e.segunda_tela);
+
+  const nomesCaptura = { "gpu": "direto na GPU (mais rápido)", "cpu-escala": "escala na CPU + NVENC",
+    "gpu-d3d11": "escala na GPU (D3D11)", "gpu-cuda": "escala na GPU (CUDA)", "gdi": "GDI (compatível)", "cpu-x264": "só CPU (x264)" };
+  const cap = e.captura ? `Última captura: ${nomesCaptura[e.captura] || e.captura}` : "Pronto para capturar a tela";
+  $("sistema").innerHTML = [
+    itemHtml(e.driver ? "ok" : "erro", "Controle virtual",
+      e.driver ? "Driver pronto: os jogos veem um controle de Xbox." : "Nenhum driver encontrado. Reinstale o Controle Stream."),
+    itemHtml(e.app_ok ? (e.ffmpeg ? "ok" : "erro") : "erro", "Transmissão para o app",
+      !e.app_ok ? esc(e.erro_app) : e.ffmpeg ? cap : "ffmpeg não encontrado na pasta ferramentas."),
+    itemHtml(/nvidia/i.test(e.gpu) ? "ok" : "alerta", "Placa de vídeo",
+      esc(e.gpu) + (/nvidia/i.test(e.gpu) ? " · codificação NVENC" : "")),
+    itemHtml(e.https ? "ok" : "alerta", "Controle USB pelo navegador",
+      e.https ? "HTTPS ligado (necessário para o GameSir no navegador)." : "HTTPS desligado: " + esc(e.erro_https)),
+    itemHtml("alerta", "Firewall do Windows",
+      "Se o celular não achar o PC, permita o Controle Stream (ou o Python) no firewall (portas 8080, 8443, 9000–9002)."),
+  ].join("");
+}
+
+const DESCR_DRIVER = {
+  "xbox-one-s": ["Xbox One S", "Recomendado. O Windows vê um controle de Xbox One de verdade (HIDMaestro).", "NOVO"],
+  "xbox-series-xs": ["Xbox Series X|S", "Controle de Xbox Series de verdade (HIDMaestro).", "NOVO"],
+  "xbox-360-hid": ["Xbox 360", "Para jogos antigos que só aceitam o controle de 360 (HIDMaestro).", ""],
+  "vigem": ["Xbox 360 (ViGEmBus)", "O driver antigo. Use se os outros não funcionarem.", "ANTIGO"],
+};
+let driverDesenhado = "";
+
+function desenharDrivers(c) {
+  if (!c) return;
+  const chave = JSON.stringify([c.escolhido, c.opcoes.map((o) => o.disponivel)]);
+  if (chave !== driverDesenhado) {
+    driverDesenhado = chave;
+    $("drivers").innerHTML = c.opcoes.map((o) => {
+      const [t, d, tag] = DESCR_DRIVER[o.id] || [o.nome, "", ""];
+      const sel = o.id === c.escolhido;
+      return `<label class="drv ${sel ? "sel" : ""} ${o.disponivel ? "" : "off"}" data-driver="${esc(o.id)}">
+        <span class="radio"></span>
+        <span><span class="t">${esc(t)}</span><br><span class="d">${o.disponivel ? esc(d) : "Não instalado neste PC."}</span></span>
+        ${tag ? `<span class="tag ${tag === "ANTIGO" ? "velho" : ""}">${tag}</span>` : ""}</label>`;
+    }).join("");
+    $("drivers").querySelectorAll(".drv:not(.off)").forEach((el) => el.addEventListener("click", async () => {
+      try { await fetch(`/api/opcoes?controle=${encodeURIComponent(el.dataset.driver)}`, { cache: "no-store" }); } catch {}
+      atualizar();
+    }));
+  }
+  const ativos = c.ativos || [];
+  $("driverStatus").innerHTML = [
+    ativos.length
+      ? itemHtml("ok", "Em uso agora", ativos.map((a) => `${esc(a.nome)} <span style="opacity:.7">(${esc(a.driver)})</span>`).join("<br>"))
+      : itemHtml("ok", "Nenhum controle ativo", "O controle aparece no Windows quando um celular conecta."),
+    ...(c.erro ? [itemHtml("alerta", "Último problema", esc(c.erro))] : []),
+  ].join("");
+}
+
+function desenharTela2(t) {
+  t = t || {};
+  let estado, det;
+  if (t.ligada) {
+    estado = "Ligada";
+    det = t.monitores && t.monitores.length ? `O Windows vê o celular como ${esc(t.monitores.join(", ").replace(/^\\\\\.\\/, ""))}.` : "Monitor extra ativo.";
+    if (t.modo) det = `<span style="font-family:var(--mono);color:var(--fg)">${t.modo.w}×${t.modo.h} · ${t.modo.hz} Hz`
+      + (t.modo.escala ? ` · escala ${t.modo.escala}%` : "") + `</span><br>` + det;
+  } else if (t.instalado) {
+    estado = "Pronta"; det = "Driver de tela virtual instalado. Esperando o celular pedir a segunda tela.";
+  } else if (t.disponivel) {
+    estado = "Pronta para instalar"; det = "O driver é instalado sozinho na primeira vez que o celular pedir.";
+  } else {
+    estado = "Indisponível"; det = "Falta o driver de tela virtual ou a ponte do controle. Reinstale marcando “Segunda tela”.";
+  }
+  if (t.erro) det += ` <span style="color:var(--warn)">Último problema: ${esc(t.erro)}</span>`;
+  $("tela2Estado").textContent = estado;
+  $("tela2Estado").style.color = t.ligada ? "var(--red)" : t.instalado || t.disponivel ? "var(--fg)" : "var(--warn)";
+  $("tela2Det").innerHTML = det;
+  $("tela2Ic").classList.toggle("on", !!t.ligada);
+}
+
+const U = "eusourobinbug";
+const SOC_MAIN = [["YouTube","YT","#ff0033","https://www.youtube.com/@"+U],["Instagram","IG","#d62976","https://www.instagram.com/"+U],["TikTok","TT","#111111","https://www.tiktok.com/@"+U],["Facebook","FB","#1877f2","https://www.facebook.com/profile.php?id=61597163637330"],["Kwai","KW","#ff7a00","https://www.kwai.com/@"+U],["X","X","#000000","https://x.com/"+U]];
+const SOC_FORUM = [["Reddit","RD","#ff4500","https://www.reddit.com/user/"+U],["GitHub","GH","#24292f","https://github.com/"+U],["TabNews","TN","#0e7a4a","https://www.tabnews.com.br/"+U]];
+const soc = (l) => l.map(([n,a,c,u]) => `<a class="soc" href="${u}" target="_blank" rel="noopener" aria-label="${n} @${U}"><i style="background:${c}">${a}</i><span>${n}</span></a>`).join("");
+$("socMain").innerHTML = soc(SOC_MAIN);
+$("socForum").innerHTML = soc(SOC_FORUM);
+
+document.querySelectorAll("[data-copiar]").forEach((b) => b.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText($(b.dataset.copiar).textContent); } catch {}
+  $("copiado").classList.add("ver");
+  setTimeout(() => $("copiado").classList.remove("ver"), 1200);
+}));
+
+$("modoDesempenho").addEventListener("change", async (ev) => {
+  try { await fetch(`/api/opcoes?modo_desempenho=${ev.target.checked ? 1 : 0}`, { cache: "no-store" }); } catch {}
+  ev.target.blur();
+  atualizar();
+});
+
+$("btnSair").addEventListener("click", async () => {
+  if (!confirm("Encerrar o servidor? Os celulares conectados serão desconectados.")) return;
+  try { await fetch("/api/encerrar", { cache: "no-store" }); } catch {}
+  $("encerrado").classList.add("ver");
+  clearInterval(timer);
+  setTimeout(() => window.close(), 1500);
+});
+
+atualizar();
+const timer = setInterval(atualizar, 1000);
+</script>
+</body>
+</html>

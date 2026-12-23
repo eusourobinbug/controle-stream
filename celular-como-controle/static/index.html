@@ -1,0 +1,554 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#07090f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg">
+<title>Controle Stream</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@700&display=swap">
+<style>
+  :root {
+    --fundo: #07090f; --peca: #151b29; --borda: #222b3e; --texto: #eaf0fa; --apagado: #8d97ad; --red: #ff2e45; --blue: #3aa8ff;
+    --on: #ffffff22;
+    --a: #2fd27a; --b: #ff2e45; --x: #3aa8ff; --y: #ffb020;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden; background: var(--fundo); color: var(--texto);
+    font: 600 14px/1.2 "Chakra Petch", "Bahnschrift", system-ui, sans-serif; touch-action: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    overscroll-behavior: none;
+  }
+  #controle { position: fixed; inset: 0; }
+
+  .botao {
+    position: absolute; display: flex; align-items: center; justify-content: center;
+    background: var(--peca); border: 2px solid var(--borda); color: var(--texto);
+    transition: transform .05s, background .05s;
+  }
+  .botao.on { background: #1f2c45; border-color: var(--blue); transform: scale(.93); }
+
+  /* Barra de cima */
+  .ombro { top: 3vh; height: 15vh; width: 15vw; border-radius: 4vh; font-size: 5vh; }
+  #LT { left: 3vw; }  #LB { left: 19.5vw; }
+  #RB { right: 19.5vw; } #RT { right: 3vw; }
+  .meio { top: 24vh; height: 11vh; width: 11vh; border-radius: 50%; font-size: 4vh; }
+  #BACK  { left: calc(50% - 5.5vh - 13vh); }
+  #GUIDE { left: calc(50% - 6.5vh); top: 22.5vh; width: 13vh; height: 13vh; font-size: 5vh; }
+  #START { left: calc(50% - 5.5vh + 13vh); }
+
+  #status {
+    position: absolute; top: 4vh; left: 50%; transform: translateX(-50%);
+    font-size: 3.6vh; color: var(--apagado); white-space: nowrap; text-align: center;
+  }
+  #status .ponto { display: inline-block; width: 1.8vh; height: 1.8vh; border-radius: 50%; background: var(--b); margin-right: .8vh; vertical-align: middle; }
+  #status.ok .ponto { background: var(--a); }
+  .opcoes { position: absolute; top: 10.5vh; left: 50%; transform: translateX(-50%); display: flex; gap: 1.5vh; }
+  .opcoes button {
+    background: none; border: 1px solid var(--borda); color: var(--apagado);
+    border-radius: 2vh; font: inherit; font-size: 3vh; padding: .8vh 2vh;
+  }
+
+  /* Analógicos */
+  .stick { position: absolute; border-radius: 50%; background: #0e131e; border: 2px solid var(--borda); }
+  .stick .knob {
+    position: absolute; left: 25%; top: 25%; width: 50%; height: 50%; border-radius: 50%;
+    background: var(--peca); border: 2px solid #2e3a52; pointer-events: none;
+    box-shadow: 0 1vh 2vh #0008;
+  }
+  .stick.on .knob { background: #1f2c45; }
+  #stickL { left: 4vw; top: 24vh; width: 44vh; height: 44vh; }
+  #stickR { right: calc(5vw + 44vh); bottom: 4vh; width: 40vh; height: 40vh; }
+  .click { width: 13vh; height: 13vh; border-radius: 50%; font-size: 3.6vh; bottom: 4vh; }
+  #L3 { left: 4vw; } #R3 { right: 4vw; }
+
+  /* Direcional */
+  #dpad { position: absolute; left: calc(6vw + 44vh); bottom: 4vh; width: 36vh; height: 36vh; }
+  #dpad .seta { position: absolute; background: var(--peca); border: 2px solid var(--borda); pointer-events: none; }
+  #dpad .seta.on { background: #1f2c45; }
+  #dpad [data-d=UP]    { left: 33.3%; top: 0;      width: 33.4%; height: 36%; border-radius: 1.5vh 1.5vh 0 0; }
+  #dpad [data-d=DOWN]  { left: 33.3%; bottom: 0;   width: 33.4%; height: 36%; border-radius: 0 0 1.5vh 1.5vh; }
+  #dpad [data-d=LEFT]  { left: 0;     top: 33.3%;  width: 36%;   height: 33.4%; border-radius: 1.5vh 0 0 1.5vh; }
+  #dpad [data-d=RIGHT] { right: 0;    top: 33.3%;  width: 36%;   height: 33.4%; border-radius: 0 1.5vh 1.5vh 0; }
+  #dpad .centro { position: absolute; left: 33.3%; top: 33.3%; width: 33.4%; height: 33.4%; background: var(--peca); pointer-events: none; }
+
+  /* A B X Y */
+  #abxy { position: absolute; right: 4vw; top: 22vh; width: 46vh; height: 46vh; }
+  .face { width: 16vh; height: 16vh; border-radius: 50%; font-size: 7vh; background: #0e131e; }
+  .face[data-b=Y] { left: 15vh; top: 0;    color: var(--y); border-color: var(--y); }
+  .face[data-b=X] { left: 0;    top: 15vh; color: var(--x); border-color: var(--x); }
+  .face[data-b=B] { right: 0;   top: 15vh; color: var(--b); border-color: var(--b); }
+  .face[data-b=A] { left: 15vh; bottom: 0; color: var(--a); border-color: var(--a); }
+
+  /* Avisos */
+  .aviso {
+    position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    flex-direction: column; gap: 2vh; background: var(--fundo); text-align: center; padding: 6vw; z-index: 10;
+    font-size: 18px;
+  }
+  .aviso small { color: var(--apagado); font-weight: 400; }
+  #girar { display: none; }
+  @media (orientation: portrait) { #girar { display: flex; } }
+  #semCodigo.ver, #erro.ver { display: flex; }
+
+  /* Controle físico (GameSir etc.) */
+  #fisico {
+    position: fixed; inset: 0; z-index: 20; display: none; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px; padding: 20px; text-align: center;
+    background: var(--fundo); font-size: 17px;
+  }
+  #fisico.ver { display: flex; }
+  #fisico .nome { font-size: 22px; }
+  #fisico .linha { color: var(--apagado); font-weight: 400; font-size: 14px; max-width: 560px; }
+  #fisico .linha b { color: var(--texto); }
+  #fisico .ao-vivo {
+    min-height: 38px; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; align-items: center;
+  }
+  #fisico .ao-vivo span {
+    background: var(--peca); border: 1px solid var(--borda); border-radius: 8px; padding: 6px 10px; font-size: 14px;
+  }
+  #fisico .sticks { display: flex; gap: 24px; }
+  #fisico .mini { width: 70px; height: 70px; border-radius: 50%; border: 2px solid var(--borda); position: relative; }
+  #fisico .mini i { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px; border-radius: 50%; background: var(--texto); }
+  #fisico .barra { width: 70px; height: 8px; border-radius: 4px; background: var(--peca); overflow: hidden; margin-top: 6px; }
+  #fisico .barra i { display: block; height: 100%; width: 0; background: var(--a); }
+  #fisico button {
+    background: var(--peca); border: 1px solid var(--borda); color: var(--texto);
+    border-radius: 10px; font: inherit; font-size: 14px; padding: 10px 16px;
+  }
+  #fisico .alerta { color: var(--y); font-size: 14px; font-weight: 400; }
+  #dicaUsb { position: absolute; top: 17vh; left: 50%; transform: translateX(-50%); font-size: 2.8vh; color: var(--apagado); font-weight: 400; white-space: nowrap; }
+  .opcoes button#btnCanais { color: var(--red); border-color: var(--red); }
+  /* Robin Bug — Canais */
+  #canais { position: fixed; inset: 0; z-index: 30; display: none; background: var(--fundo); overflow-y: auto;
+            touch-action: pan-y; user-select: text; padding: 16px; font: 400 15px/1.45 "Inter", system-ui, sans-serif; }
+  #canais.ver { display: block; }
+  #canais .caixa { max-width: 760px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  #canais .fechar { position: sticky; top: 0; float: right; z-index: 1; background: #151b29; border: 1px solid var(--borda); color: var(--texto);
+                    border-radius: 12px; min-height: 42px; padding: 0 16px; font: 600 14px "Chakra Petch", system-ui; }
+  .brand-banner { position: relative; border-radius: 16px; overflow: hidden; aspect-ratio: 16/9; max-width: 100%; background: #05070c; border: 1px solid var(--borda); }
+  .brand-banner img { width: 100%; height: 100%; object-fit: cover; object-position: 72% 50%; display: block; }
+  .brand-banner .cap { position: absolute; inset: auto 0 0 0; padding: 40px 14px 12px; background: linear-gradient(transparent, rgba(3,5,10,.92)); color: #f2f5fb; }
+  .brand-banner .cap b { font-family: "Chakra Petch", system-ui; font-size: 20px; display: block; line-height: 1.15; }
+  .brand-banner .cap b em { font-style: normal; color: #ff4558; }
+  .brand-banner .cap span { font-size: 13px; color: #9fb6d6; }
+  .label { font-size: 11px; text-transform: uppercase; letter-spacing: .09em; color: var(--apagado); font-weight: 600; }
+  .socials { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
+  .soc { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 8px; border: 1px solid var(--borda); border-radius: 12px; background: #0e131e; text-decoration: none; color: var(--texto); font-size: 12px; font-weight: 600; min-width: 0; }
+  .soc i { font-style: normal; font-family: "JetBrains Mono", monospace; font-size: 9px; font-weight: 700; width: 20px; height: 20px; border-radius: 7px; display: grid; place-items: center; flex: none; color: #fff; }
+  .soc span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .soc-group { margin-top: 12px; }
+  #canais .sig { grid-column: 1 / -1; text-align: center; font-size: 12px; color: var(--apagado); margin: 4px 0 0; }
+  @media (orientation: portrait) { #canais .caixa { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div id="controle">
+  <div class="botao ombro" id="LT" data-g="LT">LT</div>
+  <div class="botao ombro" id="LB" data-b="LB">LB</div>
+  <div class="botao ombro" id="RB" data-b="RB">RB</div>
+  <div class="botao ombro" id="RT" data-g="RT">RT</div>
+
+  <div id="status"><span class="ponto"></span><span id="statusTexto">Conectando…</span></div>
+  <div class="opcoes">
+    <button id="btnTela">Tela cheia</button>
+    <button id="btnVib">Vibrar: sim</button>
+    <button id="btnCanais">Robin Bug</button>
+  </div>
+
+  <div id="dicaUsb"></div>
+  <div class="botao meio" id="BACK" data-b="BACK">⧉</div>
+  <div class="botao meio" id="GUIDE" data-b="GUIDE">◉</div>
+  <div class="botao meio" id="START" data-b="START">☰</div>
+
+  <div class="stick" id="stickL" data-s="L"><div class="knob"></div></div>
+  <div class="stick" id="stickR" data-s="R"><div class="knob"></div></div>
+  <div class="botao click" id="L3" data-b="L3">L3</div>
+  <div class="botao click" id="R3" data-b="R3">R3</div>
+
+  <div id="dpad">
+    <div class="seta" data-d="UP"></div>
+    <div class="seta" data-d="DOWN"></div>
+    <div class="seta" data-d="LEFT"></div>
+    <div class="seta" data-d="RIGHT"></div>
+    <div class="centro"></div>
+  </div>
+
+  <div id="abxy">
+    <div class="botao face" data-b="Y">Y</div>
+    <div class="botao face" data-b="X">X</div>
+    <div class="botao face" data-b="B">B</div>
+    <div class="botao face" data-b="A">A</div>
+  </div>
+</div>
+
+<div id="canais">
+  <button class="fechar" id="fecharCanais">✕ Voltar ao controle</button>
+  <div class="caixa">
+    <div class="brand-banner">
+      <img src="/robin-bug.webp" alt="Robin Bug, personagem de capuz com rosto de LED sorrindo, segurando uma lupa diante do computador">
+      <div class="cap"><b>Robin <em>Bug</em> — @eusourobinbug! 🎭🏹</b><span>Criado por Robin Bug</span></div>
+    </div>
+    <div>
+      <div class="label">Redes</div>
+      <div class="socials" id="socMain"></div>
+      <div class="label soc-group">Fóruns e comunidades</div>
+      <div class="socials" id="socForum"></div>
+    </div>
+    <p class="sig">Controle Stream · por Robin Bug — @eusourobinbug</p>
+  </div>
+</div>
+<div class="aviso" id="girar">Gire o celular para a horizontal<small>O controle só funciona deitado.</small></div>
+<div class="aviso" id="semCodigo">Falta o código de acesso<small>Abra o endereço completo que aparece na janela do programa no PC (o link com <b>?c=</b>) ou leia o QR code.</small></div>
+<div class="aviso" id="erro"><span id="erroTexto"></span><small>Veja a janela do programa no PC.</small></div>
+
+<div id="fisico">
+  <div class="nome">🎮 <span id="fisicoNome">Controle conectado</span></div>
+  <div class="linha" id="fisicoStatus">Conectando ao PC…</div>
+  <div class="sticks">
+    <div><div class="mini" id="miniL"><i></i></div><div class="barra" id="barraLT"><i></i></div></div>
+    <div><div class="mini" id="miniR"><i></i></div><div class="barra" id="barraRT"><i></i></div></div>
+  </div>
+  <div class="ao-vivo" id="fisicoBotoes"></div>
+  <div class="alerta" id="fisicoAlerta"></div>
+  <div class="linha">Pode jogar pelo controle. <b>Deixe esta página aberta</b>; a tela fica acesa sozinha.</div>
+  <button id="btnMostrarTela">Usar os botões na tela</button>
+</div>
+
+<script>
+(() => {
+  // ---------- Conexão ----------
+  const params = new URLSearchParams(location.search);
+  const codigo = params.get('c') || localStorage.getItem('codigo') || '';
+  if (params.get('c')) localStorage.setItem('codigo', params.get('c'));
+  if (!codigo) document.getElementById('semCodigo').classList.add('ver');
+
+  const status = document.getElementById('status');
+  const statusTexto = document.getElementById('statusTexto');
+  let ws = null, jogador = null, falhas = 0;
+
+  function mostrarStatus() {
+    const ok = ws && ws.readyState === 1;
+    status.classList.toggle('ok', ok);
+    statusTexto.textContent = ok ? (jogador ? `Jogador ${jogador}` : 'Conectado') : 'Sem conexão…';
+    const fs = document.getElementById('fisicoStatus');
+    if (fs) fs.textContent = ok ? `Conectado ao PC${jogador ? ` como Jogador ${jogador}` : ''}` : 'Sem conexão com o PC… tentando de novo';
+  }
+
+  function conectar() {
+    if (!codigo) return;
+    const protocolo = location.protocol === 'https:' ? 'wss' : 'ws';
+    ws = new WebSocket(`${protocolo}://${location.host}/ws?c=${encodeURIComponent(codigo)}`);
+    ws.onopen = () => { falhas = 0; mostrarStatus(); };
+    ws.onmessage = (e) => {
+      let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m.t === 'vib') {
+        if (m.j >= 1 && m.j <= 4) jogador = m.j;
+        if (vibrarAtivo && navigator.vibrate) navigator.vibrate(m.v > 0 ? 30000 : 0);
+        if (window.vibrarFisico) window.vibrarFisico(m.v);
+        mostrarStatus();
+      } else if (m.t === 'erro') {
+        document.getElementById('erroTexto').textContent = m.msg;
+        document.getElementById('erro').classList.add('ver');
+      }
+    };
+    ws.onclose = () => {
+      falhas++;
+      mostrarStatus();
+      if (falhas === 5 && !jogador) statusTexto.textContent = 'Sem conexão — confira o código e o Wi-Fi';
+      setTimeout(conectar, 1000);
+    };
+  }
+
+  function enviar(obj) {
+    if (ws && ws.readyState === 1) ws.send(JSON.stringify(obj));
+  }
+
+  // Analógicos e gatilhos: no máximo um envio por quadro.
+  const pendentes = new Map();
+  let agendado = false;
+  function enfileirar(chave, obj) {
+    pendentes.set(chave, obj);
+    if (agendado) return;
+    agendado = true;
+    requestAnimationFrame(() => {
+      agendado = false;
+      if (pendentes.size) { enviar([...pendentes.values()]); pendentes.clear(); }
+    });
+  }
+
+  // ---------- Vibração ao tocar ----------
+  let vibrarAtivo = localStorage.getItem('vibrar') !== 'nao';
+  const btnVib = document.getElementById('btnVib');
+  const atualizarVib = () => btnVib.textContent = `Vibrar: ${vibrarAtivo ? 'sim' : 'não'}`;
+  atualizarVib();
+  btnVib.addEventListener('click', () => {
+    vibrarAtivo = !vibrarAtivo;
+    localStorage.setItem('vibrar', vibrarAtivo ? 'sim' : 'nao');
+    if (!vibrarAtivo && navigator.vibrate) navigator.vibrate(0);
+    atualizarVib();
+  });
+  const toque = () => { if (vibrarAtivo && navigator.vibrate) navigator.vibrate(12); };
+
+  // ---------- Tela cheia ----------
+  document.getElementById('btnTela').addEventListener('click', async () => {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      if (screen.orientation && screen.orientation.lock) await screen.orientation.lock('landscape');
+    } catch { /* nem todo navegador permite */ }
+  });
+
+  // ---------- Botões e gatilhos ----------
+  const soltarTudo = [];
+  document.querySelectorAll('[data-b], [data-g]').forEach((el) => {
+    const msg = (v) => el.dataset.b ? { b: el.dataset.b, v } : { g: el.dataset.g, v };
+    let ponteiro = null;
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (ponteiro !== null) return;
+      ponteiro = e.pointerId;
+      el.setPointerCapture(e.pointerId);
+      el.classList.add('on');
+      toque();
+      enviar(msg(1));
+    });
+    const soltar = (e) => {
+      if (ponteiro === null || (e && e.pointerId !== ponteiro)) return;
+      ponteiro = null;
+      el.classList.remove('on');
+      enviar(msg(0));
+    };
+    el.addEventListener('pointerup', soltar);
+    el.addEventListener('pointercancel', soltar);
+    el.addEventListener('lostpointercapture', soltar);
+    soltarTudo.push(() => soltar());
+  });
+
+  // ---------- Analógicos ----------
+  document.querySelectorAll('.stick').forEach((el) => {
+    const lado = el.dataset.s;
+    const knob = el.querySelector('.knob');
+    let ponteiro = null;
+
+    function definir(x, y) {
+      const r = el.clientWidth / 2;
+      knob.style.transform = `translate(${x * r * 0.55}px, ${y * r * 0.55}px)`;
+      enfileirar('s' + lado, { s: lado, x: +x.toFixed(3), y: +y.toFixed(3) });
+    }
+    function mover(e) {
+      const ret = el.getBoundingClientRect();
+      const r = ret.width / 2;
+      let x = (e.clientX - ret.left - r) / (r * 0.75);
+      let y = (e.clientY - ret.top - r) / (r * 0.75);
+      let d = Math.hypot(x, y);
+      if (d > 1) { x /= d; y /= d; d = 1; }
+      const morta = 0.08; // zona morta
+      if (d < morta) { x = 0; y = 0; }
+      else { const k = (d - morta) / (1 - morta) / d; x *= k; y *= k; }
+      definir(x, y);
+    }
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (ponteiro !== null) return;
+      ponteiro = e.pointerId;
+      el.setPointerCapture(e.pointerId);
+      el.classList.add('on');
+      mover(e);
+    });
+    el.addEventListener('pointermove', (e) => { if (e.pointerId === ponteiro) mover(e); });
+    const soltar = (e) => {
+      if (ponteiro === null || (e && e.pointerId !== ponteiro)) return;
+      ponteiro = null;
+      el.classList.remove('on');
+      definir(0, 0);
+    };
+    el.addEventListener('pointerup', soltar);
+    el.addEventListener('pointercancel', soltar);
+    el.addEventListener('lostpointercapture', soltar);
+    soltarTudo.push(() => soltar());
+  });
+
+  // ---------- Direcional (aceita diagonais) ----------
+  (() => {
+    const el = document.getElementById('dpad');
+    const setas = {};
+    el.querySelectorAll('.seta').forEach((s) => setas[s.dataset.d] = s);
+    let ativos = new Set(), ponteiro = null;
+
+    function aplicar(novos) {
+      for (const d of ativos) if (!novos.has(d)) { enviar({ b: d, v: 0 }); setas[d].classList.remove('on'); }
+      for (const d of novos) if (!ativos.has(d)) { enviar({ b: d, v: 1 }); setas[d].classList.add('on'); }
+      if (novos.size > ativos.size) toque();
+      ativos = novos;
+    }
+    function mover(e) {
+      const ret = el.getBoundingClientRect();
+      const x = (e.clientX - ret.left) / ret.width - 0.5;
+      const y = (e.clientY - ret.top) / ret.height - 0.5;
+      const novos = new Set();
+      if (Math.hypot(x, y) > 0.1) {
+        const ang = Math.atan2(y, x) * 180 / Math.PI; // 0 = direita, 90 = baixo
+        if (ang > -67.5 && ang < 67.5) novos.add('RIGHT');
+        if (ang > 22.5 && ang < 157.5) novos.add('DOWN');
+        if (ang > 112.5 || ang < -112.5) novos.add('LEFT');
+        if (ang > -157.5 && ang < -22.5) novos.add('UP');
+      }
+      aplicar(novos);
+    }
+    el.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      if (ponteiro !== null) return;
+      ponteiro = e.pointerId;
+      el.setPointerCapture(e.pointerId);
+      mover(e);
+    });
+    el.addEventListener('pointermove', (e) => { if (e.pointerId === ponteiro) mover(e); });
+    const soltar = (e) => {
+      if (ponteiro === null || (e && e.pointerId !== ponteiro)) return;
+      ponteiro = null;
+      aplicar(new Set());
+    };
+    el.addEventListener('pointerup', soltar);
+    el.addEventListener('pointercancel', soltar);
+    el.addEventListener('lostpointercapture', soltar);
+    soltarTudo.push(() => soltar());
+  })();
+
+  // Ao sair do app/navegador, solta tudo para nada ficar "preso" no jogo.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { soltarTudo.forEach((f) => f()); if (navigator.vibrate) navigator.vibrate(0); }
+  });
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // ---------- Controle físico conectado ao celular (GameSir X5 Lite etc.) ----------
+  // Layout "standard" da Gamepad API = layout do controle de Xbox.
+  const MAPA = ['A', 'B', 'X', 'Y', 'LB', 'RB', null, null, 'BACK', 'START', 'L3', 'R3', 'UP', 'DOWN', 'LEFT', 'RIGHT', 'GUIDE'];
+  const painel = document.getElementById('fisico');
+  const dicaUsb = document.getElementById('dicaUsb');
+  let idxFisico = null, ocultarPainel = false, ant = {};
+
+  if (!window.isSecureContext || !navigator.getGamepads) {
+    dicaUsb.textContent = 'Controle USB: abra o link https que aparece no PC';
+  } else {
+    dicaUsb.textContent = 'Controle USB: aperte qualquer botão dele';
+  }
+
+  function soltarFisico() {
+    const lote = [];
+    for (const nome of MAPA) if (nome && ant['b' + nome]) lote.push({ b: nome, v: 0 });
+    lote.push({ g: 'LT', v: 0 }, { g: 'RT', v: 0 }, { s: 'L', x: 0, y: 0 }, { s: 'R', x: 0, y: 0 });
+    enviar(lote);
+    ant = {};
+  }
+
+  function mostrarPainel(gp) {
+    document.getElementById('fisicoNome').textContent = (gp.id || 'Controle').replace(/\s*\(.*\)\s*$/, '') || 'Controle';
+    document.getElementById('fisicoAlerta').textContent = gp.mapping === 'standard' ? '' :
+      'Este controle não usa o layout padrão. Se algum botão sair trocado, coloque o GameSir no modo Xbox/X-input.';
+    painel.classList.toggle('ver', !ocultarPainel);
+    dicaUsb.textContent = ocultarPainel ? 'Controle USB conectado' : '';
+    mostrarStatus();
+    manterTelaAcesa();
+  }
+
+  window.addEventListener('gamepadconnected', (e) => {
+    if (idxFisico !== null) return;
+    idxFisico = e.gamepad.index;
+    toque();
+    mostrarPainel(e.gamepad);
+  });
+  window.addEventListener('gamepaddisconnected', (e) => {
+    if (e.gamepad.index !== idxFisico) return;
+    soltarFisico();
+    idxFisico = null;
+    painel.classList.remove('ver');
+    dicaUsb.textContent = 'Controle USB desconectado';
+  });
+  document.getElementById('btnMostrarTela').addEventListener('click', () => {
+    ocultarPainel = true;
+    painel.classList.remove('ver');
+    dicaUsb.textContent = 'Controle USB conectado';
+  });
+
+  const r3 = (v) => Math.round((v || 0) * 1000) / 1000;
+  function lerFisico() {
+    requestAnimationFrame(lerFisico);
+    if (idxFisico === null || !navigator.getGamepads) return;
+    const gp = navigator.getGamepads()[idxFisico];
+    if (!gp) return;
+    const lote = [];
+    const apertados = [];
+
+    MAPA.forEach((nome, i) => {
+      if (!nome || !gp.buttons[i]) return;
+      const v = gp.buttons[i].pressed ? 1 : 0;
+      if (v) apertados.push(nome);
+      if (v !== (ant['b' + nome] || 0)) { ant['b' + nome] = v; lote.push({ b: nome, v }); }
+    });
+    [['LT', 6], ['RT', 7]].forEach(([g, i]) => {
+      const bt = gp.buttons[i];
+      if (!bt) return;
+      const v = r3(typeof bt.value === 'number' ? bt.value : (bt.pressed ? 1 : 0));
+      if (v > 0.05) apertados.push(g);
+      if (v !== (ant[g] ?? 0)) { ant[g] = v; lote.push({ g, v }); }
+      document.querySelector(`#barra${g} i`).style.width = `${v * 100}%`;
+    });
+    [['L', 0, 1], ['R', 2, 3]].forEach(([s, ix, iy]) => {
+      const x = r3(gp.axes[ix]), y = r3(gp.axes[iy]);
+      const a = ant['s' + s];
+      if (!a || a[0] !== x || a[1] !== y) { ant['s' + s] = [x, y]; lote.push({ s, x, y }); }
+      document.querySelector(`#mini${s} i`).style.transform = `translate(${x * 27}px, ${y * 27}px)`;
+    });
+
+    if (lote.length) {
+      enviar(lote);
+      document.getElementById('fisicoBotoes').innerHTML = apertados.map((n) => `<span>${n}</span>`).join('');
+    }
+  }
+  requestAnimationFrame(lerFisico);
+
+  // ---------- Manter a tela acesa (só funciona em HTTPS) ----------
+  let travaTela = null;
+  async function manterTelaAcesa() {
+    if (!('wakeLock' in navigator) || travaTela) return;
+    try {
+      travaTela = await navigator.wakeLock.request('screen');
+      travaTela.addEventListener('release', () => { travaTela = null; });
+    } catch { /* recusado pelo navegador */ }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (idxFisico === null) return;
+    if (document.hidden) soltarFisico();
+    else manterTelaAcesa();
+  });
+
+  // Vibração do jogo também no controle físico, se ele tiver motor.
+  window.vibrarFisico = (v) => {
+    if (idxFisico === null || !vibrarAtivo) return;
+    const gp = navigator.getGamepads()[idxFisico];
+    const motor = gp && gp.vibrationActuator;
+    if (!motor) return;
+    if (v > 0) motor.playEffect('dual-rumble', { duration: 5000, strongMagnitude: v / 255, weakMagnitude: v / 255 }).catch(() => {});
+    else if (motor.reset) motor.reset().catch(() => {});
+  };
+  document.addEventListener('pointerdown', manterTelaAcesa, { once: true });
+
+  conectar();
+  mostrarStatus();
+  // ---------- Robin Bug — Canais ----------
+  const U = "eusourobinbug";
+  const SOC_MAIN = [["YouTube","YT","#ff0033","https://www.youtube.com/@"+U],["Instagram","IG","#d62976","https://www.instagram.com/"+U],["TikTok","TT","#111111","https://www.tiktok.com/@"+U],["Facebook","FB","#1877f2","https://www.facebook.com/profile.php?id=61597163637330"],["Kwai","KW","#ff7a00","https://www.kwai.com/@"+U],["X","X","#000000","https://x.com/"+U]];
+  const SOC_FORUM = [["Reddit","RD","#ff4500","https://www.reddit.com/user/"+U],["GitHub","GH","#24292f","https://github.com/"+U],["TabNews","TN","#0e7a4a","https://www.tabnews.com.br/"+U]];
+  const soc = (l) => l.map(([n,a,c,u]) => `<a class="soc" href="${u}" target="_blank" rel="noopener" aria-label="${n} @${U}"><i style="background:${c}">${a}</i><span>${n}</span></a>`).join("");
+  document.getElementById("socMain").innerHTML = soc(SOC_MAIN);
+  document.getElementById("socForum").innerHTML = soc(SOC_FORUM);
+  document.getElementById("btnCanais").addEventListener("click", () => { soltarTudo.forEach((f) => { try { f(); } catch {} }); document.getElementById("canais").classList.add("ver"); });
+  document.getElementById("fecharCanais").addEventListener("click", () => document.getElementById("canais").classList.remove("ver"));
+})();
+</script>
+</body>
+</html>

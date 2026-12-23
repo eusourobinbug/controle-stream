@@ -1,0 +1,50 @@
+# Segredos, certificados e configurações locais — NUNCA publicar
+*.pem
+*.key
+*.pfx
+*.p12
+*.jks
+*.keystore
+codigo.txt
+opcoes.json
+local.properties
+.env
+.env.*
+!.env.example
+*secret*
+*senha*
+*password*
+*token*
+
+# Componentes de terceiros baixados localmente (ver THIRD_PARTY_NOTICES.md)
+ferramentas/
+
+# Builds e binários gerados
+build/
+dist/
+bin/
+obj/
+publicado/
+__pycache__/
+*.pyc
+.venv/
+node_modules/
+*.apk
+*.aab
+*.exe
+*.dll
+*.msi
+*.zip
+*.pdb
+payload.zip
+
+# Registros e dados locais
+*.log
+Thumbs.db
+Desktop.ini
+
+# Editores e sistema
+.vs/
+.vscode/
+.idea/
+.gradle/

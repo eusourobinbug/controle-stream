@@ -1,0 +1,7 @@
+vgamepad>=0.1.0
+websockets>=13.0
+qrcode>=7.4
+cryptography>=42
+soundcard>=0.4.3
+numpy
+pycaw
